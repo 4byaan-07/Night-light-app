@@ -1,0 +1,6 @@
+{
+  "name": "Night Lite",
+  "description": "Ultra-low screen dimmer, warm blue-light filter, and bedtime overlay utility.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

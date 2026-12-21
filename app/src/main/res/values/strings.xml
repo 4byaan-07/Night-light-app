@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Night Lite</string>
+    <string name="tile_label_night_lite">Night Lite</string>
+
+    <string name="nav_dimmer">Dimmer</string>
+    <string name="nav_modes">Modes</string>
+    <string name="nav_schedule">Schedule</string>
+
+    <string name="status_active">Dimmer Active</string>
+    <string name="status_paused">Temporarily Paused</string>
+    <string name="status_standby">Standby</string>
+    <string name="status_preview_only">In-App Preview</string>
+
+    <string name="permission_banner_title">Display Over Other Apps Needed</string>
+    <string name="permission_banner_body">Allow Night Lite to draw a translucent dim layer over all apps and the status bar.</string>
+    <string name="permission_banner_action">Grant Permission</string>
+    <string name="permission_granted">Granted</string>
+    <string name="permission_missing">Required</string>
+
+    <string name="notif_channel_name">Night Lite Dimmer</string>
+    <string name="notif_channel_desc">Shows active screen dimming controls and quick turn-off button.</string>
+    <string name="notif_action_off">Turn Off</string>
+    <string name="notif_action_dimmer">-10%</string>
+    <string name="notif_action_brighter">+10%</string>
+    <string name="notif_action_pause">Pause 30s</string>
+    <string name="notif_action_resume">Resume</string>
+
+    <string name="cd_power_button_on">Turn off Night Lite dimmer</string>
+    <string name="cd_power_button_off">Turn on Night Lite dimmer</string>
+    <string name="cd_decrease_dim">Decrease dimming intensity</string>
+    <string name="cd_increase_dim">Increase dimming intensity</string>
+    <string name="cd_decrease_warmth">Decrease warmth tint</string>
+    <string name="cd_increase_warmth">Increase warmth tint</string>
+    <string name="cd_delete_preset">Delete custom preset</string>
+    <string name="cd_ambient_banner">Warm nocturnal horizon glow</string>
+</resources>
