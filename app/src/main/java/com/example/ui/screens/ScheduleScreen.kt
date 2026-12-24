@@ -55,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.DimmerUiState
 import com.example.model.OverlayColorMath
+import com.example.ui.components.ActiveSleepTimerCard
+import com.example.ui.components.SleepTimerPresetMinutes
 
-private val TimerOptionsMinutes = listOf(0, 15, 30, 45, 60, 90)
+private val TimerOptionsMinutes = listOf(0) + SleepTimerPresetMinutes
 private val SafetyCapOptions = listOf(0.75f, 0.85f, 0.90f)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +66,9 @@ private val SafetyCapOptions = listOf(0.75f, 0.85f, 0.90f)
 fun ScheduleScreen(
     state: DimmerUiState,
     onSelectSleepTimer: (Int) -> Unit,
+    onOpenCustomTimerSheet: () -> Unit,
+    onExtendSleepTimer: () -> Unit,
+    onCancelSleepTimer: () -> Unit,
     onUpdateSchedule: (Boolean, Int, Int, Int, Int) -> Unit,
     onSetMaxDimLimit: (Float) -> Unit,
     onSetSmoothFade: (Boolean) -> Unit,
@@ -121,7 +126,8 @@ fun ScheduleScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Timer,
@@ -135,15 +141,25 @@ fun ScheduleScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (runtime.sleepRemainingSec > 0) {
-                                        "Fading off in ${OverlayColorMath.formatCountdown(runtime.sleepRemainingSec)}"
-                                    } else {
-                                        "Automatically turns dimmer off"
+                                    text = when {
+                                        runtime.sleepRemainingSec > 0 ->
+                                            "Fading off in ${OverlayColorMath.formatCountdown(runtime.sleepRemainingSec)}"
+                                        settings.sleepTimerMinutes > 0 ->
+                                            "Armed for ${OverlayColorMath.formatDurationLabel(settings.sleepTimerMinutes)} · starts with dimmer"
+                                        else ->
+                                            "Automatically turns dimmer off"
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+
+                        TextButton(
+                            onClick = onOpenCustomTimerSheet,
+                            modifier = Modifier.testTag("schedule_custom_timer_button")
+                        ) {
+                            Text("Custom")
                         }
                     }
 
@@ -158,7 +174,7 @@ fun ScheduleScreen(
                             FilterChip(
                                 selected = selected,
                                 onClick = { onSelectSleepTimer(mins) },
-                                label = { Text(if (mins == 0) "Off" else "${mins}m") },
+                                label = { Text(OverlayColorMath.formatDurationShort(mins)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -167,6 +183,15 @@ fun ScheduleScreen(
                                 modifier = Modifier.testTag("timer_chip_${mins}")
                             )
                         }
+                    }
+
+                    if (runtime.sleepRemainingSec > 0) {
+                        ActiveSleepTimerCard(
+                            remainingSec = runtime.sleepRemainingSec,
+                            totalSec = runtime.sleepTotalSec,
+                            onExtend15m = onExtendSleepTimer,
+                            onCancel = onCancelSleepTimer
+                        )
                     }
                 }
             }

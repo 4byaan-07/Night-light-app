@@ -136,6 +136,7 @@ data class DimmerRuntimeState(
     val isPaused: Boolean = false,
     val pauseRemainingSec: Int = 0,
     val sleepRemainingSec: Int = 0,
+    val sleepTotalSec: Int = 0,
     val hasOverlayPermission: Boolean = false,
     val hasNotificationPermission: Boolean = true
 )
@@ -145,6 +146,7 @@ data class DimmerUiState(
     val runtime: DimmerRuntimeState = DimmerRuntimeState(),
     val activeTab: AppTab = AppTab.DIMMER,
     val showCreatePresetDialog: Boolean = false,
+    val showSleepTimerSheet: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -208,5 +210,37 @@ object OverlayColorMath {
             else -> hour
         }
         return String.format("%d:%02d %s", displayHour, minute, period)
+    }
+
+    fun formatDurationLabel(minutes: Int): String {
+        if (minutes <= 0) return "Off"
+        val hours = minutes / 60
+        val mins = minutes % 60
+        return when {
+            hours == 0 -> "$mins min"
+            mins == 0 && hours == 1 -> "1 hr"
+            mins == 0 -> "$hours hrs"
+            else -> "${hours}h ${mins}m"
+        }
+    }
+
+    fun formatDurationShort(minutes: Int): String {
+        if (minutes <= 0) return "Off"
+        val hours = minutes / 60
+        val mins = minutes % 60
+        return when {
+            hours == 0 -> "${mins}m"
+            mins == 0 -> "${hours}h"
+            else -> "${hours}h ${mins}m"
+        }
+    }
+
+    fun formatEndTime12h(secondsFromNow: Int): String {
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.SECOND, secondsFromNow.coerceAtLeast(0))
+        return formatTime12h(
+            cal.get(java.util.Calendar.HOUR_OF_DAY),
+            cal.get(java.util.Calendar.MINUTE)
+        )
     }
 }

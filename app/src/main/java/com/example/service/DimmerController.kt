@@ -64,7 +64,8 @@ object DimmerController {
                     isActive = false,
                     isPaused = false,
                     pauseRemainingSec = 0,
-                    sleepRemainingSec = 0
+                    sleepRemainingSec = 0,
+                    sleepTotalSec = 0
                 )
             } else {
                 it.copy(isActive = true)
@@ -78,9 +79,18 @@ object DimmerController {
         }
     }
 
-    fun updateSleepRemaining(seconds: Int) {
+    fun updateSleepRemaining(seconds: Int, totalSeconds: Int? = null) {
         _runtimeState.update {
-            it.copy(sleepRemainingSec = seconds.coerceAtLeast(0))
+            val safeRemaining = seconds.coerceAtLeast(0)
+            val safeTotal = when {
+                safeRemaining == 0 -> 0
+                totalSeconds != null -> totalSeconds.coerceAtLeast(safeRemaining)
+                else -> it.sleepTotalSec.coerceAtLeast(safeRemaining)
+            }
+            it.copy(
+                sleepRemainingSec = safeRemaining,
+                sleepTotalSec = safeTotal
+            )
         }
     }
 
@@ -138,12 +148,23 @@ object DimmerController {
 
     fun notifySleepTimerUpdated(context: Context, minutes: Int) {
         if (!_runtimeState.value.isActive) {
-            _runtimeState.update { it.copy(sleepRemainingSec = 0) }
+            _runtimeState.update { it.copy(sleepRemainingSec = 0, sleepTotalSec = 0) }
             return
         }
         val intent = Intent(context, DimmerOverlayService::class.java).apply {
             action = DimmerOverlayService.ACTION_SET_TIMER
             putExtra(DimmerOverlayService.EXTRA_TIMER_MINUTES, minutes)
+        }
+        runCatching {
+            context.startService(intent)
+        }
+    }
+
+    fun extendSleepTimer(context: Context, extraMinutes: Int) {
+        if (!_runtimeState.value.isActive) return
+        val intent = Intent(context, DimmerOverlayService::class.java).apply {
+            action = DimmerOverlayService.ACTION_EXTEND_TIMER
+            putExtra(DimmerOverlayService.EXTRA_TIMER_MINUTES, extraMinutes)
         }
         runCatching {
             context.startService(intent)

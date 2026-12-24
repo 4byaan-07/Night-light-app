@@ -61,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppTab
 import com.example.model.OverlayColorMath
 import com.example.service.DimmerController
+import com.example.ui.components.SleepTimerModalSheet
 import com.example.ui.screens.DimmerScreen
 import com.example.ui.screens.ModesScreen
 import com.example.ui.screens.ScheduleScreen
@@ -214,8 +215,7 @@ fun NightLiteApp(
                 ) {
                     if (useRail) {
                         NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
                             NavigationItems.forEach { item ->
                                 val selected = uiState.activeTab == item.tab
@@ -272,7 +272,9 @@ fun NightLiteApp(
                                     onWarmthChange = viewModel::setWarmth,
                                     onWarmthStep = viewModel::stepWarmth,
                                     onApplyPreset = viewModel::applyPreset,
-                                    onOpenScheduleTab = { viewModel.selectTab(AppTab.SCHEDULE) },
+                                    onOpenSleepTimerSheet = viewModel::openSleepTimerSheet,
+                                    onExtendSleepTimer = { viewModel.extendSleepTimer(15) },
+                                    onCancelSleepTimer = viewModel::cancelSleepTimer,
                                     onOpenModesTab = { viewModel.selectTab(AppTab.MODES) }
                                 )
 
@@ -290,7 +292,10 @@ fun NightLiteApp(
 
                                 AppTab.SCHEDULE -> ScheduleScreen(
                                     state = uiState,
-                                    onSelectSleepTimer = viewModel::setSleepTimer,
+                                    onSelectSleepTimer = { mins -> viewModel.setSleepTimer(mins) },
+                                    onOpenCustomTimerSheet = viewModel::openSleepTimerSheet,
+                                    onExtendSleepTimer = { viewModel.extendSleepTimer(15) },
+                                    onCancelSleepTimer = viewModel::cancelSleepTimer,
                                     onUpdateSchedule = viewModel::updateSchedule,
                                     onSetMaxDimLimit = viewModel::setMaxDimLimit,
                                     onSetSmoothFade = viewModel::setSmoothFade,
@@ -312,6 +317,31 @@ fun NightLiteApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(previewOverlayColor)
+            )
+        }
+
+        if (uiState.showSleepTimerSheet) {
+            val dimmerActiveNow = if (uiState.runtime.hasOverlayPermission) {
+                uiState.runtime.isActive
+            } else {
+                inAppPreviewActive
+            }
+            SleepTimerModalSheet(
+                currentMinutes = uiState.settings.sleepTimerMinutes,
+                isDimmerActive = dimmerActiveNow,
+                hasActiveCountdown = uiState.runtime.sleepRemainingSec > 0,
+                onDismiss = viewModel::dismissSleepTimerSheet,
+                onConfirmTimer = { mins, startIfOff ->
+                    if (startIfOff &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        uiState.runtime.hasOverlayPermission &&
+                        !uiState.runtime.hasNotificationPermission
+                    ) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.setSleepTimer(mins, startDimmerIfOff = startIfOff)
+                },
+                onCancelTimer = viewModel::cancelSleepTimer
             )
         }
     }

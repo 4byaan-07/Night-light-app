@@ -52,6 +52,7 @@ import com.example.model.DimmerPreset
 import com.example.model.DimmerUiState
 import com.example.model.FilterMode
 import com.example.model.OverlayColorMath
+import com.example.ui.components.ActiveSleepTimerCard
 import com.example.ui.components.FilterLivePreviewCard
 import com.example.ui.components.NightAmbientBanner
 import com.example.ui.components.PermissionCalloutCard
@@ -70,7 +71,9 @@ fun DimmerScreen(
     onWarmthChange: (Float) -> Unit,
     onWarmthStep: (Float) -> Unit,
     onApplyPreset: (DimmerPreset) -> Unit,
-    onOpenScheduleTab: () -> Unit,
+    onOpenSleepTimerSheet: () -> Unit,
+    onExtendSleepTimer: () -> Unit,
+    onCancelSleepTimer: () -> Unit,
     onOpenModesTab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -231,12 +234,14 @@ fun DimmerScreen(
                     )
 
                     AssistChip(
-                        onClick = onOpenScheduleTab,
+                        onClick = onOpenSleepTimerSheet,
                         label = {
                             Text(
                                 text = when {
                                     runtime.sleepRemainingSec > 0 ->
                                         OverlayColorMath.formatCountdown(runtime.sleepRemainingSec)
+                                    settings.sleepTimerMinutes > 0 ->
+                                        "Timer ${OverlayColorMath.formatDurationShort(settings.sleepTimerMinutes)}"
                                     settings.scheduleEnabled ->
                                         OverlayColorMath.formatTime12h(
                                             settings.scheduleStartHour,
@@ -249,18 +254,24 @@ fun DimmerScreen(
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (settings.scheduleEnabled) Icons.Rounded.Schedule else Icons.Rounded.Timer,
+                                imageVector = if (runtime.sleepRemainingSec > 0 || settings.sleepTimerMinutes > 0) {
+                                    Icons.Rounded.Timer
+                                } else if (settings.scheduleEnabled) {
+                                    Icons.Rounded.Schedule
+                                } else {
+                                    Icons.Rounded.Timer
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                         },
                         colors = AssistChipDefaults.assistChipColors(
-                            containerColor = if (runtime.sleepRemainingSec > 0 || settings.scheduleEnabled) {
+                            containerColor = if (runtime.sleepRemainingSec > 0 || settings.sleepTimerMinutes > 0 || settings.scheduleEnabled) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainer
                             },
-                            labelColor = if (runtime.sleepRemainingSec > 0 || settings.scheduleEnabled) {
+                            labelColor = if (runtime.sleepRemainingSec > 0 || settings.sleepTimerMinutes > 0 || settings.scheduleEnabled) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurface
@@ -270,6 +281,21 @@ fun DimmerScreen(
                         modifier = Modifier.testTag("timer_shortcut_chip")
                     )
                 }
+            }
+        }
+
+        item {
+            AnimatedVisibility(
+                visible = runtime.sleepRemainingSec > 0,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                ActiveSleepTimerCard(
+                    remainingSec = runtime.sleepRemainingSec,
+                    totalSec = runtime.sleepTotalSec,
+                    onExtend15m = onExtendSleepTimer,
+                    onCancel = onCancelSleepTimer
+                )
             }
         }
 

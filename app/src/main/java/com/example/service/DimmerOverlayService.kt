@@ -50,6 +50,7 @@ class DimmerOverlayService : Service() {
     private var isPaused: Boolean = false
     private var pauseRemainingSec: Int = 0
     private var sleepRemainingSec: Int = 0
+    private var sleepTotalSec: Int = 0
     private var isForegroundStarted: Boolean = false
 
     override fun onCreate() {
@@ -93,6 +94,11 @@ class DimmerOverlayService : Service() {
             ACTION_SET_TIMER -> {
                 val mins = intent.getIntExtra(EXTRA_TIMER_MINUTES, 0)
                 startSleepTimer(mins)
+                return START_STICKY
+            }
+            ACTION_EXTEND_TIMER -> {
+                val extraMins = intent.getIntExtra(EXTRA_TIMER_MINUTES, 15).coerceAtLeast(1)
+                extendSleepTimer(extraMins)
                 return START_STICKY
             }
             ACTION_REFRESH -> {
@@ -273,29 +279,51 @@ class DimmerOverlayService : Service() {
         sleepTimerJob?.cancel()
         if (minutes <= 0) {
             sleepRemainingSec = 0
-            DimmerController.updateSleepRemaining(0)
+            sleepTotalSec = 0
+            DimmerController.updateSleepRemaining(0, 0)
             updateNotification()
             return
         }
 
-        sleepRemainingSec = minutes * 60
-        DimmerController.updateSleepRemaining(sleepRemainingSec)
+        sleepTotalSec = minutes * 60
+        sleepRemainingSec = sleepTotalSec
+        DimmerController.updateSleepRemaining(sleepRemainingSec, sleepTotalSec)
         updateNotification()
+        launchSleepCountdownLoop()
+    }
 
+    private fun extendSleepTimer(extraMinutes: Int) {
+        val addSeconds = extraMinutes * 60
+        if (sleepRemainingSec <= 0) {
+            startSleepTimer(extraMinutes)
+            return
+        }
+        sleepRemainingSec += addSeconds
+        sleepTotalSec = maxOf(sleepTotalSec + addSeconds, sleepRemainingSec)
+        DimmerController.updateSleepRemaining(sleepRemainingSec, sleepTotalSec)
+        updateNotification()
+        if (sleepTimerJob?.isActive != true) {
+            launchSleepCountdownLoop()
+        }
+    }
+
+    private fun launchSleepCountdownLoop() {
+        sleepTimerJob?.cancel()
         sleepTimerJob = serviceScope.launch {
             while (sleepRemainingSec > 0) {
                 delay(1_000L)
                 sleepRemainingSec -= 1
-                DimmerController.updateSleepRemaining(sleepRemainingSec)
-                if (sleepRemainingSec % 5 == 0 || sleepRemainingSec <= 10) {
+                DimmerController.updateSleepRemaining(sleepRemainingSec, sleepTotalSec)
+                if (sleepRemainingSec % 10 == 0 || sleepRemainingSec <= 10) {
                     updateNotification()
                 }
             }
-            fadeOutAndStop()
+            // Use a gentler fade when the sleep timer completes so users aren't startled by sudden brightness.
+            fadeOutAndStop(durationMs = 1_100L)
         }
     }
 
-    private fun fadeOutAndStop() {
+    private fun fadeOutAndStop(durationMs: Long = 280L) {
         sleepTimerJob?.cancel()
         pauseTimerJob?.cancel()
         colorAnimator?.cancel()
@@ -304,7 +332,7 @@ class DimmerOverlayService : Service() {
         if (view != null && latestSettings.smoothFade) {
             val startColor = currentRenderedColor
             colorAnimator = ValueAnimator.ofObject(ArgbEvaluator(), startColor, Color.TRANSPARENT).apply {
-                duration = 280L
+                duration = durationMs
                 addUpdateListener { anim ->
                     val col = anim.animatedValue as Int
                     currentRenderedColor = col
@@ -313,7 +341,7 @@ class DimmerOverlayService : Service() {
                 start()
             }
             serviceScope.launch {
-                delay(290L)
+                delay(durationMs + 20L)
                 removeOverlayAndStop()
             }
         } else {
@@ -330,6 +358,7 @@ class DimmerOverlayService : Service() {
         isPaused = false
         pauseRemainingSec = 0
         sleepRemainingSec = 0
+        sleepTotalSec = 0
         DimmerController.updateActive(false)
         DimmerController.requestTileSync(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -414,7 +443,7 @@ class DimmerOverlayService : Service() {
             serviceActionPending(ACTION_PAUSE_30S, 105)
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_qs_moon)
             .setContentTitle(title)
             .setContentText(subtitleParts.joinToString(" · "))
@@ -432,7 +461,18 @@ class DimmerOverlayService : Service() {
                 pauseOrResumeIntent
             )
             .addAction(0, getString(R.string.notif_action_off), serviceActionPending(ACTION_STOP, 103))
-            .build()
+
+        if (sleepRemainingSec > 0 && !isPaused) {
+            builder
+                .setWhen(System.currentTimeMillis() + sleepRemainingSec * 1_000L)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else {
+            builder.setShowWhen(false)
+        }
+
+        return builder.build()
     }
 
     private fun serviceActionPending(action: String, requestCode: Int): PendingIntent {
@@ -459,6 +499,7 @@ class DimmerOverlayService : Service() {
         const val ACTION_PAUSE_30S = "com.aistudio.nightlite.ACTION_PAUSE_30S"
         const val ACTION_RESUME = "com.aistudio.nightlite.ACTION_RESUME"
         const val ACTION_SET_TIMER = "com.aistudio.nightlite.ACTION_SET_TIMER"
+        const val ACTION_EXTEND_TIMER = "com.aistudio.nightlite.ACTION_EXTEND_TIMER"
         const val EXTRA_TIMER_MINUTES = "extra_timer_minutes"
     }
 }
